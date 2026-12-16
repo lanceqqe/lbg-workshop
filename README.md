@@ -2,7 +2,7 @@
 
 Интерактивная мастерская на TypeScript, Three.js и WebGL 2. У каждого из десяти разделов сайта свой ракурс в общем зале.
 
-[Технический отчёт в PDF](output/pdf/workshop-technical-report.pdf) · [Кадры финальной версии](art/review/impact-final/README.md)
+[Читать технический отчёт на GitHub](docs/technical-report.md) · [Технический отчёт в PDF](output/pdf/workshop-technical-report.pdf) · [Кадры финальной версии](art/review/impact-final/README.md)
 
 ## Финальная сборка · 16 декабря 2026 года
 
