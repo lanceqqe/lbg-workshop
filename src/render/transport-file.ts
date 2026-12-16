@@ -1,19 +1,22 @@
 import volumeUrl from './workshop-rt.bin?url';
 
-// Decode LGT2 in place with one 256 KiB scratch block. Each channel wraps
-// modulo 256 as the bytes are written. Keep LGT1 support for older bakes.
+// All three formats restore the same RGBA buffer. Reuse one scratch
+// allocation for delta blocks and individual indexed panoramas.
 export function unpackTransport(data:ArrayBuffer):ArrayBuffer {
+  if(data.byteLength<32)throw Error('Invalid lighting data');
   const header = new Uint32Array(data,0,8);
   const [format,x,y,z,views,width,floor] = header;
-  if ((format !== 0x4c475431 && format !== 0x4c475432) ||
+  const indexed=format===0x4c475433, size=width*width/2;
+  if ((format !== 0x4c475431 && format !== 0x4c475432 && !indexed) ||
       !(x && y && z && views && floor && width) || width % 2 ||
       Math.max(x,6*y,z) > 256 || floor > 2048 || views > 128 || width > 2048 ||
-      data.byteLength !== 32 + 4*(6*x*y*z + floor*floor + views*width*width/2))
+      (indexed && size<=1024) ||
+      data.byteLength !== 32 + 4*(6*x*y*z + floor*floor + views*size))
     throw Error('Invalid lighting data');
   if (format === 0x4c475431) return data;
 
-  const block = 65536, planes = new Uint8Array(4*block);
-  const pixels = new Uint8Array(data,32);
+  const block = 65536, planes = new Uint8Array(4*Math.max(block,indexed?size:0));
+  const pixels = new Uint8Array(data,32,data.byteLength-32-(indexed?4*views*size:0));
   for (let start = 0; start < pixels.length; start += 4*block) {
     const count = Math.min(block,(pixels.length-start)/4);
     planes.set(pixels.subarray(start,start+4*count));
@@ -24,6 +27,29 @@ export function unpackTransport(data:ArrayBuffer):ArrayBuffer {
       pixels[i+1] = g += green;
       pixels[i+2] = b += planes[j+2*count]+green;
       pixels[i+3] = a += planes[j+3*count];
+    }
+  }
+  if(indexed){
+    const colors=new Uint32Array(planes.buffer,0,256);
+    const panoramas=new Uint32Array(data,32+pixels.length);
+    for(let start=0;start<panoramas.length;start+=size){
+      planes.set(new Uint8Array(data,panoramas.byteOffset+start*4,4*size));
+      const count=colors[255], first=1024+size;
+      if(first+4*count>4*size)throw Error('Invalid lighting palette');
+      let k=first;
+      for(let j=0;j<size;j++){
+        const tag=planes[1024+j];
+        if(tag!==255){
+          panoramas[start+j]=colors[tag];
+          continue;
+        }
+        if(k>=first+count)throw Error('Invalid lighting literal');
+        const g=planes[k+count];
+        const r=(planes[k]+g)&255, b=(planes[k+2*count]+g)&255;
+        panoramas[start+j]=r|(g<<8)|(b<<16)|(planes[k+3*count]<<24);
+        k++;
+      }
+      if(k!==first+count)throw Error('Invalid lighting literal count');
     }
   }
   header[0] = 0x4c475431;

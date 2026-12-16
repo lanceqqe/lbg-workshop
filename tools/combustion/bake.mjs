@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {gzipSync} from 'node:zlib';
+import {compressVolume} from '../compress-volume.mjs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 
@@ -31,7 +31,7 @@ async function pack(name,magic,data,channels){
   }
   header.write(magic);
   header.writeUInt32LE(used,4);
-  const packed=gzipSync(Buffer.concat([header,mask,...planes.map(p=>p.subarray(0,used))]),{level:9});
+  const packed=compressVolume(Buffer.concat([header,mask,...planes.map(p=>p.subarray(0,used))]));
   await writeFile(file('../../src/render/'+name+'.bin'),packed);
   console.log(name,used,'nonempty voxels,',packed.length,'bytes');
 }

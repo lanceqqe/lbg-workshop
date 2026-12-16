@@ -22,13 +22,39 @@ try {
   assert.equal(Buffer.compare(raw,original),0);
   assert.equal(unpackTransport(raw.buffer),raw.buffer);
   assert.throws(()=>unpackTransport(raw.buffer.slice(0,-4)),/Invalid lighting/);
+  assert.throws(()=>unpackTransport(new ArrayBuffer(15)),/Invalid lighting/);
   assert.throws(()=>unpackTransport(new ArrayBuffer(32)),/Invalid lighting/);
+
+  // Two palettes, with a fully uniform view and one that needs literal
+  // pixels in every channel. Corrupt both the tag stream and its bound.
+  const size=128*64,offset=raw.length-2*size*4;
+  raw.fill(0,offset);
+  for(let i=0;i<500;i++)raw.writeUInt32LE((~Math.imul(i+1,0x9e3779b1))>>>0,offset+size*4+i*4);
+  const indexed=packLight(raw);
+  const wire=Uint8Array.from(gunzipSync(indexed));
+  const view=new DataView(wire.buffer);
+  assert.equal(view.getUint32(0,true),0x4c475433);
+  assert.deepEqual(decode(indexed),raw);
+  assert.equal(view.getUint32(offset+1020,true),0);
+  assert(view.getUint32(offset+size*4+1020,true)>0);
+  wire[offset+1024]=255;
+  assert.throws(()=>unpackTransport(wire.buffer.slice(0)),/Invalid lighting literal/);
+  wire[offset+1024]=0;
+  view.setUint32(offset+1020,1,true);
+  assert.throws(()=>unpackTransport(wire.buffer.slice(0)),/Invalid lighting literal count/);
+  view.setUint32(offset+1020,0xffffffff,true);
+  assert.throws(()=>unpackTransport(wire.buffer.slice(0)),/Invalid lighting palette/);
+
+  for(let i=0;i<size;i++)raw.writeUInt32LE(i,offset+size*4+i*4);
+  const dense=packLight(raw);
+  assert.equal(gunzipSync(dense).readUInt32LE(0),0x4c475432);
+  assert.deepEqual(decode(dense),raw);
 
   const packed=await readFile('src/render/workshop-rt.bin');
   const restored=decode(packed);
-  // An optional earlier LGT1 bake verifies a lossless repack of the real room.
+  // An optional earlier bake verifies a lossless repack of the real room.
   if(process.argv[2]){
-    const before=gunzipSync(await readFile(process.argv[2]));
+    const before=decode(await readFile(process.argv[2]));
     assert.equal(Buffer.compare(restored,before),0,'Lighting differs from reference');
   }
   console.log('Lighting OK', {packed:packed.length,restored:restored.length,compared:!!process.argv[2]});
