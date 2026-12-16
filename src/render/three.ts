@@ -55,7 +55,17 @@ export function makeRenderer(lite: boolean, antialias = true) {
     || context.getExtension('EXT_color_buffer_half_float'));
   const samples = halfFloat
     ? context.getInternalformatParameter(context.RENDERBUFFER,context.RGBA16F,context.SAMPLES) as Int32Array : null;
+  let workshop=false;
   const film = samples ? makeFilm(samples.includes(4) ? 4 : samples.includes(2) ? 2 : 0) : null;
+  function fitFilm(){
+    if(!film)return;
+    const {width,height}=canvas;
+    // Keep the display and history at the canvas size. Only supersampled
+    // HDR frames above 1080p can use a smaller grid, never below CSS size.
+    const budget=Math.sqrt((1920*1080)/(width*height));
+    const scale=workshop?Math.min(1,Math.max(.72,1/renderer.getPixelRatio(),budget)):1;
+    film.resize(Math.ceil(width*scale),Math.ceil(height*scale),width,height);
+  }
   if (!film) canvas.classList.add('direct-light');
   let room:Scene|undefined,water:ReturnType<typeof makeWater>;
   let batches:ReturnType<typeof castingDraws>|undefined;
@@ -83,13 +93,12 @@ export function makeRenderer(lite: boolean, antialias = true) {
   return {
     canvas,
     resize(width: number, height: number) {
-      // Keep the full device grid for the room and the optical instruments.
-      // Bound the HDR history buffers on external high-density displays.
+      // Bound the two display-sized history buffers on external monitors.
       const native = window.devicePixelRatio || 1;
       const limit = Math.sqrt((lite ? 3_000_000 : 8_400_000) / (width * height));
       renderer.setPixelRatio(Math.min(native, lite ? 1.75 : 2, Math.max(1,limit)));
       renderer.setSize(width, height, false);
-      film?.resize(canvas.width,canvas.height);
+      fitFilm();
     },
     prepare(scene: Scene, camera: PerspectiveCamera) {
       if(lost){
@@ -100,6 +109,10 @@ export function makeRenderer(lite: boolean, antialias = true) {
         renderer.setOpaqueSort(water?nearFirst:null);
         lost=false;
       }
+      if(workshop!==!!scene.userData.glazing){
+        workshop=!!scene.userData.glazing;
+        fitFilm();
+      }
       ensureMist(scene);
       if(!film)combustionFor(scene)?.prepare(renderer,camera,false);
       if(film)film.prepare(renderer,scene,camera);
@@ -107,7 +120,7 @@ export function makeRenderer(lite: boolean, antialias = true) {
       water?.invalidate();
     },
     draw(scene: Scene, camera: PerspectiveCamera, detail = 0) {
-      combustionFor(scene)?.prewarm(renderer);
+      combustionFor(scene)?.prewarm(renderer,film?.size);
       if (film) {
         if(room!==scene){
           batches?.dispose();

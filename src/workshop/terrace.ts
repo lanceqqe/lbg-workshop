@@ -7,6 +7,7 @@ const surface=/* glsl */`
   uniform sampler2D waterMap;
   uniform vec4 waterHeight,waterActive,waterWaves[4];
   uniform mat4 waterView[4];
+  uniform vec2 waterExtent[4];
   uniform float waterTime;
   uniform vec3 waterDrains[6];
   // An eight-layer height search on the nearest horizontal flags. The
@@ -172,8 +173,13 @@ export function dampStone(material:MeshStandardMaterial,water:ReturnType<typeof 
           coverage=puddle*waterActive[level]*smoothstep(.006,.057,min(edges.x,edges.y));
           if(coverage>.001){
             vec2 tile=vec2(mod(float(level),2.),float(level/2));
-            vec2 blur=(.579+2.34*(1.-puddle)+.53*pores.r+.49*mortar+.77*fringe)/vec2(textureSize(waterMap,0));
-            vec3 reflected=waterColour((uv+tile)*.5,blur);
+            vec2 texel=1./vec2(textureSize(waterMap,0));
+            vec2 extent=waterExtent[level];
+            vec2 blur=(.579+2.34*(1.-puddle)+.53*pores.r+.49*mortar+.77*fringe)*texel*extent;
+            // Keep all five bilinear samples inside the last rendered crop.
+            vec2 inset=min(extent*.25,blur+.5*texel);
+            vec2 local=clamp(uv*extent*.5,inset,extent*.5-inset);
+            vec3 reflected=waterColour(local+tile*.5,blur);
             float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
             float fresnel=.0204+.9796*pow(grazing,5.);
             vec3 film=reflected*vec3(.925,.975,1.)*min(.976,fresnel*1.52);

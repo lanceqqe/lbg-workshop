@@ -10,6 +10,7 @@ const ignition=process.argv.includes('--ignition');
 const options={
   start:Number(process.env.START??(ignition ? .5 : 1/60)),duration:Number(process.env.DURATION??4),
   width:Number(process.env.WIDTH??1440),height:Number(process.env.HEIGHT??900),
+  dpr:Number(process.env.VIEW_DPR??1),
   seed:Number(process.env.SEED??1729),station:Number(process.env.STATION??0),
   flyover:!process.argv.includes('--first-person'),
   views:(process.env.VIEWS??'live').split(','),
@@ -28,7 +29,7 @@ await mkdir(folder,{recursive:true});
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL??'chrome'});
 const errors=[];
 try{
-  const page=await browser.newPage({viewport:{width:options.width,height:options.height}});
+  const page=await browser.newPage({viewport:{width:options.width,height:options.height},deviceScaleFactor:options.dpr});
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}});
   await page.routeWebSocket('**/*',()=>{});

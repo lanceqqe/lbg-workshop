@@ -180,7 +180,11 @@ export function makeCinders(uniforms:Inputs,capacity:number){
     mesh.name=smoke?'Slag · smoke wakes':'Slag · filings and cooling cinders';
     mesh.renderOrder=smoke?8:9;
     mesh.frustumCulled=false;
-    mesh.onBeforeRender=renderer=>{renderer.getDrawingBufferSize(viewport.value);};
+    mesh.onBeforeRender=renderer=>{
+      const target=renderer.getRenderTarget();
+      if(target)viewport.value.set(target.width,target.height);
+      else renderer.getDrawingBufferSize(viewport.value);
+    };
     geometry.instanceCount=0;group.add(mesh);
     return {
       add(p:Vector3,wait:number,x:number,y:number,z:number,k:number,duration:number,r:number,seed:number,kind:number){

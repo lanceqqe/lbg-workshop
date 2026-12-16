@@ -105,11 +105,12 @@ export function makeCombustion(room:Scene,noise:Data3DTexture,capacity:number){
         renderer.compile(screen,view);
       }
     },
-    prewarm(renderer:WebGLRenderer){
+    prewarm(renderer:WebGLRenderer,size?:{width:number;height:number}){
       oil.upload(renderer);
       cloud.upload(renderer);
       if(!direct&&room.userData.cascade&&target.width===1){
-        sizeFor(renderer.domElement.width,renderer.domElement.height);
+        const {width,height}=size??renderer.domElement;
+        sizeFor(width,height);
         renderer.initRenderTarget(target);
       }
     },

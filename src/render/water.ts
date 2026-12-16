@@ -1,5 +1,5 @@
 import {
-  HalfFloatType, MathUtils, Matrix4, PerspectiveCamera, Plane, Vector3, Vector4, WebGLRenderTarget,
+  HalfFloatType, MathUtils, Matrix4, PerspectiveCamera, Plane, Vector2, Vector3, Vector4, WebGLRenderTarget,
   type Object3D, type Ray, type Scene, type Texture, type WebGLRenderer,
 } from 'three';
 import { terraces, towerCenter } from '../workshop/views';
@@ -11,6 +11,7 @@ const surfaces=new WeakMap<Object3D,ReturnType<typeof create>>();
 function create(){
   return {
     waterView:{value:terraces.map(()=>new Matrix4())},
+    waterExtent:{value:terraces.map(()=>new Vector2(1,1))},
     waterHeight:{value:lands},
     waterActive:{value:new Vector4(0,0,0,0)},
     waterMap:{value:null as Texture|null},
@@ -68,8 +69,8 @@ export function makeWater(room:Scene){
   const ray=new Vector3(),point=new Vector3(),look=new Vector3();
   const auxiliary=makeAuxiliary(room);
   const crops=terraces.map((_,i)=>({i,minX:1,minY:1,maxX:-1,maxY:-1,hits:0,stamp:-1}));
-  let tick=0,lastWeight=-1,stillSince=0,lastReflected=-1;
-  function fit(camera:PerspectiveCamera,i:number){
+  let tick=0,lastWeight=-1,stillSince=0,lastReflected=-1,reflectedFrame=-1;
+  function fit(camera:PerspectiveCamera,i:number,width:number,height:number){
     const y=terraces[i].floor;
     mirror.position.copy(camera.position);
     mirror.position.y=2*y-camera.position.y;
@@ -87,6 +88,13 @@ export function makeWater(room:Scene){
     const left=Math.max(-1,-c.maxX-.17),right=Math.min(1,-c.minX+.17);
     const bottom=Math.max(-1,c.minY-.154),top=Math.min(1,c.maxY+.154);
     const sx=2/(right-left),sy=2/(top-bottom);
+    // A narrow strip of wet steps only needs the texels it projects to.
+    // Round up to stable blocks and keep each crop in its own atlas tile.
+    const w=Math.min(width,Math.ceil(width*Math.max(.38,1.34/sx)/32)*32);
+    const h=Math.min(height,Math.ceil(height*Math.max(.38,1.34/sy)/32)*32);
+    u!.waterExtent.value[i].set(w/width,h/height);
+    atlas.viewport.set((i%2)*width,(i>>1)*height,w,h);
+    atlas.scissor.copy(atlas.viewport);
     m[0]*=sx;m[5]*=sy;
     m[8]=(m[8]+(left+right)*.5)*sx;
     m[9]=(m[9]+(top+bottom)*.5)*sy;
@@ -111,9 +119,10 @@ export function makeWater(room:Scene){
       const scale=Math.min(.57,1056/w,656/h);
       const width=Math.ceil(w*scale),height=Math.ceil(h*scale);
       view.getWorldDirection(look);
+      const travel=view.position.distanceToSquared(prior),alignment=gaze.dot(look);
+      const zoom=Math.abs(view.projectionMatrix.elements[0]-lens);
       const change=!!room.userData.shadowChange||atlas.width!==width*2||atlas.height!==height*2||lastWeight!==weight||
-        view.position.distanceToSquared(prior)>1.21||gaze.dot(look)<.866||
-        Math.abs(view.projectionMatrix.elements[0]-lens)>.4;
+        travel>1.21||alignment<.866||zoom>.4;
       prior.copy(view.position);gaze.copy(look);
       lens=view.projectionMatrix.elements[0];lastWeight=weight;
       atlas.setSize(width*2,height*2);
@@ -154,24 +163,24 @@ export function makeWater(room:Scene){
         auxiliary.begin(false);
         return;
       }
-      // A full reflection from a prior eye reprojects on the same world
-      // plane. During a failure, reuse it for at most one 60 Hz frame.
-      // A new landing, a cut, and the first flash always refresh at once.
+      // Only reproject one frame, even on a high refresh-rate display.
+      // Preserve the flash, fast camera turns and newly exposed landings.
       const dt=u.waterTime.value-lastReflected;
-      const active=room.userData.cascade||room.userData.ruinTime>.16&&!room.userData.debrisSettled;
-      if(active&&!change&&dt>0&&dt<.030&&crops.every(c=>c.hits<=2||c.stamp>=0)){
+      const age=room.userData.ruinTime;
+      const canReuse=age===undefined||(age>.16&&age<13);
+      if(canReuse&&!change&&tick===reflectedFrame+1&&dt>0&&dt<.044&&
+        travel<.18&&alignment>.996&&zoom<.08&&crops.every(c=>c.hits<=2||c.stamp>=0)){
         renderer.shadowMap.autoUpdate=false;
         return;
       }
       lastReflected=u.waterTime.value;
+      reflectedFrame=tick;
       const target=renderer.getRenderTarget();
       auxiliary.begin(true);
       try{
         for(const c of crops){
           if(c.hits<=2||(!change&&c.stamp>=0&&c.i!==priority))continue;
-          fit(view,c.i);
-          atlas.viewport.set((c.i%2)*width,(c.i>>1)*height,width,height);
-          atlas.scissor.copy(atlas.viewport);
+          fit(view,c.i,width,height);
           renderer.setRenderTarget(atlas);
           renderer.render(room,mirror);
           // All light shadow maps were filled for this same scene pose.

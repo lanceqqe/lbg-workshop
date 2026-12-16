@@ -285,9 +285,10 @@ export function makeFilm(samples=4) {
       try{combustionFor(scene)?.prepare(renderer,view,true);compileRoom(renderer,scene,view);}
       finally{renderer.setRenderTarget(previous);}
     },
-    resize(width:number,height:number) {
+    size:hdr,
+    resize(width:number,height:number,displayWidth:number,displayHeight:number) {
       hdr.setSize(width,height);
-      temporal.resize(width,height);
+      temporal.resize(width,height,displayWidth,displayHeight);
       indirect.setSize(Math.ceil(width/2),Math.ceil(height/2));
       glow.setSize(Math.ceil(width/4),Math.ceil(height/4));
       const scale=Math.min(.421,672/height);

@@ -5,6 +5,7 @@ import { observeRendering } from './observe-rendering.mjs';
 
 const duration=Number(process.env.SAMPLE_MS??3500);
 const shift=process.env.SHIFT??'0';
+const seed=process.env.SEED===undefined?undefined:Number(process.env.SEED);
 const blast=process.argv.includes('--blast');
 const touch=process.argv.includes('--touch');
 const viewport={width:Number(process.env.VIEW_WIDTH??1440),height:Number(process.env.VIEW_HEIGHT??900)};
@@ -20,6 +21,17 @@ try {
   // Count all passes, including shadow maps and post-processing. The renderer
   // resets its own statistics between passes.
   await page.addInitScript(observeRendering,{budget:true});
+  // Limit the seed to the test page. Reset before the button press so
+  // differences in loading time don't advance the damage sequence.
+  if(seed!==undefined){
+    assert(Number.isSafeInteger(seed),'Expected an integer SEED');
+    await page.addInitScript(initial=>{
+      let state=initial;
+      window.resetSequence=()=>{state=initial;};
+      Math.random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+    },seed);
+    console.log('Test seed',seed);
+  }
   // Optional bounded run for headless hosts. Advance only the unmeasured
   // gap between settling and the last sample. All timed rAF deltas stay real.
   if(process.argv.includes('--fast-settle'))await page.addInitScript(()=>{
@@ -74,6 +86,7 @@ try {
       window.links=0;
       gl.linkProgram=function(program){window.links++;return link.call(this,program);};
       window.samples=[];
+      window.resetSequence?.();
     });
     await press();
     if(touch){
