@@ -1,0 +1,26 @@
+{
+  "name": "lbg-workshop",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "art:light": "node tools/bake-light.mjs",
+    "art:stills": "node tools/stills.mjs",
+    "art:export": "node tools/workshop-art.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.12.0",
+    "meshoptimizer": "1.1.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "playwright-core": "^1.66.0",
+    "three-mesh-bvh": "^0.10.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

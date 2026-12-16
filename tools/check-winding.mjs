@@ -1,0 +1,43 @@
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({channel:'chrome'});
+const out=process.env.REVIEW_DIR??'art/review/shift';
+const base=process.env.BASE_URL??'http://127.0.0.1:4173/';
+try{
+  const p=await browser.newPage({viewport:{width:1024,height:760}});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))});
+  await p.routeWebSocket('**/*',()=>{});
+  let release;
+  const gate=new Promise(resolve=>release=resolve);
+  let requested=false;
+  await p.route(/\/(?:assets\/session-[^/]+\.js|src\/engine\/session\.ts)(?:\?.*)?$/,async route=>{
+    requested=true;await gate;await route.continue();
+  });
+  await p.goto(base,{waitUntil:'domcontentloaded'});
+  await p.locator('.winding').waitFor();
+  await p.waitForTimeout(1100);
+  await p.screenshot({path:out+'/clock.jpg'});
+  assert(requested,'The scene module must wait behind the winding clock');
+  release();
+  const button=p.getByRole('button',{name:'Надеть очки'});
+  await button.waitFor();
+  await p.waitForTimeout(4100);
+  assert.equal(await p.locator('html').getAttribute('data-intro'),'waiting');
+  await p.screenshot({path:out+'/ready.jpg'});
+  await button.press('Enter');
+  await p.locator('html[data-intro=playing]').waitFor();
+  await p.waitForTimeout(1690);
+  await p.screenshot({path:out+'/wearing.jpg'});
+  await p.locator('html[data-intro=complete]').waitFor();
+  await p.waitForSelector('#about .scene-copy[data-placard=active]');
+  await p.setViewportSize({width:390,height:844});
+  await p.goto(base+'?intro=1#about');
+  await button.click();
+  await p.locator('.skip-intro').click();
+  await p.locator('html[data-intro=complete]').waitFor();
+  assert.equal(await p.locator('.winding,.wear-glasses').count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('Clock, first frame, 4.1s wait, Enter, intro, mobile click and skip OK');
+}finally{await browser.close()}
