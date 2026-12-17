@@ -186,6 +186,7 @@ def main():
     assert set(CUTS) <= {Path(f['file']).stem[3:] for f in files}
     (OUT/'clips.json').write_text(json.dumps(clips, separators=(',', ': ')).replace('],', '],\n ')+'\n')
     page = """<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Записи мастерской · Workshop recordings</title>
 <style>body{background:#141719;color:#f0debf;font:1rem/1.5 system-ui;margin:5vh auto;max-width:56rem;padding:0 1.4rem}
