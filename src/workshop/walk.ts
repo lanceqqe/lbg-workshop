@@ -113,6 +113,8 @@ export function makeWalk(scene:Scene,camera:PerspectiveCamera,canvas:HTMLCanvasE
   const orientation=new Quaternion(),euler=new Euler(0,0,0,'YXZ');
   const speeds=new Vector2(),held=new Set<string>();
   const abort=new AbortController(),events={signal:abort.signal};
+  // A held arrow should keep moving even when the browser requests a menu.
+  pad.addEventListener('contextmenu',event=>event.preventDefault(),events);
   const moveKeys=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'];
   const arrows=['↑','↓','←','→'];
   const modes=handModes;

@@ -43,7 +43,7 @@ export function makeRenderer(lite: boolean, antialias = true) {
     const renderer=new WebGLRenderer({canvas,context});
     renderer.setClearColor(0x292d22);
     renderer.toneMapping=ACESFilmicToneMapping;
-    renderer.toneMappingExposure=1.12;
+    renderer.toneMappingExposure=lite?1.32:1.12;
     renderer.shadowMap.enabled=!lite;
     renderer.shadowMap.type=PCFShadowMap;
     return renderer;
@@ -95,8 +95,8 @@ export function makeRenderer(lite: boolean, antialias = true) {
     resize(width: number, height: number) {
       // Bound the two display-sized history buffers on external monitors.
       const native = window.devicePixelRatio || 1;
-      const limit = Math.sqrt((lite ? 3_000_000 : 8_400_000) / (width * height));
-      renderer.setPixelRatio(Math.min(native, lite ? 1.75 : 2, Math.max(1,limit)));
+      const limit = Math.sqrt((lite ? 900_000 : 8_400_000) / (width * height));
+      renderer.setPixelRatio(Math.min(native, lite ? 1.5 : 2, lite ? limit : Math.max(1,limit)));
       renderer.setSize(width, height, false);
       fitFilm();
     },

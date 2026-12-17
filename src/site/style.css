@@ -495,6 +495,11 @@ html[data-looking] * {cursor:grabbing!important; user-select:none;}
 }
 body:has(.machine-hint:not([hidden])) .walk-guide {visibility:hidden;}
 .walk-pad,.walk-hand {display:none;}
+.walk-pad,.walk-controls button {
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
 @media (pointer:coarse),(max-width:649px) {
   .walk-guide {display:none}
   .walk-pad {

@@ -3,6 +3,7 @@ import { installLettering } from './lettering';
 import { askForGlasses, windClock } from './winding';
 import { onLanguageChange, setupLanguage, words } from './language';
 import { followLocalBuild } from './preview';
+import { startupGuard, useCompactRenderer } from './graphics';
 import type { createSession as CreateSession } from '../engine/session';
 import { loadTransport } from '../render/transport-file';
 import { alignAnchor, connectScroll } from './scroll';
@@ -61,9 +62,10 @@ function escapeBench(event: KeyboardEvent) {
 window.addEventListener('keydown',escapeBench);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const query = new URLSearchParams(location.search);
-// The development capture tools open an inert HTML page before importing
-// the same workshop module. Public URLs always use the same artwork.
-const studyPage = import.meta.env.DEV && query.get('graphics') === 'off';
+// Select before importing the scene or starting the light-volume download.
+const lite=useCompactRenderer();
+const startup=lite?startupGuard():undefined;
+const stillsOnly = startup?.interrupted || query.get('graphics') === 'off';
 const stills = document.querySelectorAll<HTMLSourceElement>('.still source');
 function showStills(visible:boolean) {
   for (const source of stills) source.media = visible ? 'not all' : 'all';
@@ -85,7 +87,7 @@ if(archiveMode) {
   copies[5].append(summary);
 }
 const language=setupLanguage(scenes,stops);
-const lettering=archiveMode||studyPage?undefined:installLettering(copies,workSign);
+const lettering=archiveMode||stillsOnly?undefined:installLettering(copies,workSign,lite);
 const disposeType=onLanguageChange(()=>lettering?.fit());
 let session: ReturnType<typeof CreateSession> = null;
 let pendingLight:AbortController|undefined;
@@ -101,6 +103,7 @@ function setProfile(ready:boolean){
   showStills(!ready);
 }
 function stop() {
+  startup?.clear();
   pendingLight?.abort();
   pendingLight=undefined;
   loader?.remove();
@@ -122,7 +125,7 @@ async function start() {
   const id = ++generation;
   pendingLight?.abort();
   pendingLight=undefined;
-  if (studyPage) {
+  if (stillsOnly) {
     stop();
     alignAnchor();
     scroll.sync();
@@ -137,21 +140,21 @@ async function start() {
     if(id!==generation)return;
   }
   try {
-    // Screen size and touch input affect the layout, never the artwork.
-    if(!archiveMode)pendingLight=new AbortController();
+    if(!archiveMode&&!lite)pendingLight=new AbortController();
     const [{createSession, auxiliaryReady}, lighting] = await Promise.all([
       import('../engine/session'),
-      archiveMode ? null : loadTransport(pendingLight?.signal),
+      pendingLight ? loadTransport(pendingLight.signal) : null,
     ]);
     const archive = archiveMode ? (await import('../workshop/archive')).makeArchive : undefined;
-    if (!archiveMode) await auxiliaryReady;
+    if (!archiveMode&&!lite) await auxiliaryReady;
     if (id !== generation) return;
     pendingLight=undefined;
     const entry = !location.hash || location.hash === '#about';
     const playIntro = !reduceMotion.matches && !archiveMode && entry && query.get('intro') !== '0'
       && (location.hash === '#about' || window.scrollY < 2 || query.get('intro') === '1');
+    startup?.arm();
     session = createSession({
-      host: screen, archive, lighting, sound,
+      host: screen, archive, lighting, sound, lite,
       playIntro,
       onAvailability(ready) {
         loader?.remove();
@@ -167,6 +170,7 @@ async function start() {
         if(ready)lettering?.fit();
       },
       onIntro(playing) {
+        if(playing)startup?.arm();
         enter?.remove();
         root.dataset.intro = playing ? 'playing' : 'complete';
         if (!playing && document.activeElement === skip) {
@@ -279,6 +283,7 @@ audioLevel.addEventListener('input',adjustVolume);
 // browser caches the page for Back. Release it on a real navigation.
 function motionChanged(){if(reduceMotion.matches)session?.skipIntro();}
 function leavePage(event:PageTransitionEvent){
+  startup?.clear();
   if(event.persisted)return;
   ++generation;
   stop();

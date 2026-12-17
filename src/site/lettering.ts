@@ -37,7 +37,7 @@ function casting(id:string,lights:number[],top:number){
   </filter>`;
 }
 
-export function installLettering(panels:HTMLElement[],sign:HTMLElement){
+export function installLettering(panels:HTMLElement[],sign:HTMLElement,lite=false){
   const controller=new AbortController();
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('aria-hidden','true');
@@ -60,13 +60,13 @@ export function installLettering(panels:HTMLElement[],sign:HTMLElement){
     panel.style.setProperty('--rule-width',2*span+'px');
     panel.style.setProperty('--rule-centre',mid+'px');
     panel.style.setProperty('--rule-y',bar+'px');
-    panel.style.setProperty('--casting','url(#'+id+')');
+    panel.style.setProperty('--casting',lite?'none':'url(#'+id+')');
     panel.style.setProperty('--lamp-field',lights.map(x=>{
       const centre=compact?'var(--bench-light,162px)':x+'px';
       return `radial-gradient(ellipse ${Math.max(36,150/lights.length)}px 85% at calc(${centre} + var(--glint-x,0px)) calc(28% + var(--glint-y,0px)),#fff3ba82,transparent)`;
     }).join(','));
-    defs.insertAdjacentHTML('beforeend',casting(id,lights,gap));
-    const points=Array.from(defs.lastElementChild!.querySelectorAll('fePointLight'));
+    if(!lite)defs.insertAdjacentHTML('beforeend',casting(id,lights,gap));
+    const points=lite?[]:Array.from(defs.lastElementChild!.querySelectorAll('fePointLight'));
     return {panel,title,points,lights,left,gap,top:0,dx:NaN,dy:NaN};
   });
   document.body.append(svg);

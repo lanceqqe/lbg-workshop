@@ -15,6 +15,7 @@ import type { PlacardFrame, WorkSignFrame } from '../workshop/placards';
 import type { WorkshopSound } from '../workshop/sound-events';
 
 type SessionOptions = {
+  lite: boolean;
   archive?: typeof import('../workshop/archive').makeArchive;
   host: HTMLElement;
   lighting?: ArrayBuffer | null;
@@ -29,18 +30,18 @@ type SessionOptions = {
 
 export function createSession(options: SessionOptions) {
   const { host, onAvailability, onIntro, onDraw } = options;
-  // Always run the full renderer, scene and effects together. Lite remains
-  // available to the offline tools. Motion preferences only affect motion.
-  const lite=false;
+  const { lite } = options;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const output = makeRenderer(lite);
+  const output = makeRenderer(lite, false);
   if (!output) return null;
 
   const key = new URLSearchParams(location.search).get('shift');
   const seed = key === null ? crypto.getRandomValues(new Int32Array(1))[0] : Number(key);
   const { canvas } = output;
   const camera = new PerspectiveCamera(49, 1, .035, 45);
-  const paving=options.archive?undefined:preparePaving();
+  // The compact room generates its own 512px floor and renders directly,
+  // without the large paving maps or the reflection pass's index copies.
+  const paving=options.archive||lite?undefined:preparePaving();
   const stage = options.archive?.(camera,lite) ?? makeWorkshop(camera, lite, {
     clock:machineClock(seed),lighting:options.lighting,paving:paving?.tile,
   });
@@ -50,7 +51,7 @@ export function createSession(options: SessionOptions) {
   scene.userData.impact = sound?.impact;
   scene.userData.debrisSound = sound?.debris;
   const drag=options.archive?null:makeDrag(scene,camera,canvas,lite,sound);
-  const indices=options.archive?undefined:prepareIndices(scene);
+  const indices=options.archive||lite?undefined:prepareIndices(scene);
   try {
     output.prepare(scene, camera);
   } catch (error) {
