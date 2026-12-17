@@ -2,7 +2,7 @@
 
 Технический отчёт Let’s Build Great от 16 декабря 2026 года. Сборка 0.2.0, [исходный код `cb690fc`](https://github.com/lanceqqe/lbg-workshop/tree/cb690fcae3e98050333888a9b3dff43c0adf6b5d).
 
-[Скачать PDF](../output/pdf/workshop-technical-report.pdf) · [Открыть мастерскую](https://lbg-workshop-private.shimmeringostrich3.chatgpt.site) · [Кадры из браузера](../art/review/impact-final/README.md)
+[Скачать PDF](../output/pdf/workshop-technical-report.pdf) · [Открыть мастерскую](https://lanceqqe.github.io/lbg-workshop/) · [Кадры из браузера](../art/review/impact-final/README.md)
 
 Все десять разделов сайта показывают один зал с разных точек. В последнем разделе можно пройти по галерее, снять шестерню или открыть щиток и запустить аварию.
 
