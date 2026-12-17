@@ -114,7 +114,12 @@ export function makePlacards(parent: Object3D) {
     const compact=1-MathUtils.smoothstep(stageWidth,620,1110);
     const short=1-MathUtils.smoothstep(stageHeight,420,730);
     const inset = Math.max(10, stageWidth * .022);
-    const top = MathUtils.lerp(Math.max(12,stageHeight*.021),58,
+    const phone = document.documentElement.hasAttribute('data-mobile') && Math.min(stageWidth,stageHeight)<=540;
+    const upright = stageWidth<=stageHeight;
+    const phoneWidth=upright ? Math.min(stageWidth-2*inset,380,Math.max(300,stageHeight*.48))
+      : MathUtils.clamp(stageWidth*.39,290,360);
+    const top = phone ? (upright ? Math.max(58,(document.querySelector<HTMLElement>('.top-tools')?.offsetTop??0)+52) : 14)
+      : MathUtils.lerp(Math.max(12,stageHeight*.021),58,
       Math.max(portrait,compact*(1-MathUtils.smoothstep(aspect,1,1.36))));
     const landscapeWidth=Math.min(680,stageWidth*.428,stageHeight*(.733+.11*short));
     const uprightWidth=Math.min(stageWidth-2*inset,460,stageWidth*.94,stageHeight*.528);
@@ -124,13 +129,17 @@ export function makePlacards(parent: Object3D) {
       const {hanger,plate}=assembly;
       const ratio=(index===0?aboutHeight:height)/width;
       const clearance=stageHeight*MathUtils.lerp(.424,.373,portrait)-top-6;
-      const panelWidth=Math.min(preferredWidth,Math.max(155,clearance/(ratio*(index===0?.59:.69))));
+      // On phones the sign may cover the scene. Fit both axes together so
+      // the engraved face and its projected HTML keep the same proportions.
+      const panelWidth=phone ? phoneWidth : Math.min(preferredWidth,Math.max(155,clearance/(ratio*(index===0?.59:.69))));
       const skyRoom=index===0?stageHeight*MathUtils.lerp(.53,.245,portrait):Infinity;
-      const panelHeight=Math.min(panelWidth*ratio,Math.max(98,clearance),skyRoom);
-      const leftEdge=MathUtils.lerp(inset,(stageWidth-panelWidth)/2,portrait);
+      const panelHeight=phone ? panelWidth*ratio : Math.min(panelWidth*ratio,Math.max(98,clearance),skyRoom);
+      const leftEdge=phone ? (upright ? (stageWidth-panelWidth)/2 : stageWidth*.075)
+        : MathUtils.lerp(inset,(stageWidth-panelWidth)/2,portrait);
       frameStation(reference.position,scratch,aspect,index);
       reference.lookAt(scratch);
       reference.updateMatrixWorld();
+      const faceNormal=new Vector3(0,0,1).applyQuaternion(reference.quaternion);
       const anchor = new Vector3(
         2 * (leftEdge + panelWidth / 2) / stageWidth - 1,
         1 - 2 * (top + panelHeight / 2) / stageHeight,
@@ -150,6 +159,7 @@ export function makePlacards(parent: Object3D) {
         scratch.multiplyScalar(-depth / scratch.z);
         hanger.position.copy(scratch.applyMatrix4(reference.matrixWorld));
         const toEye = scratch.subVectors(reference.position, hanger.position).normalize();
+        if(phone)toEye.lerp(faceNormal,.8).normalize();
         hanger.rotation.y = Math.atan2(toEye.x, toEye.z);
         assembly.pitch = -Math.asin(toEye.y);
         plate.rotation.x = assembly.pitch;

@@ -64,6 +64,19 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const query = new URLSearchParams(location.search);
 // Select before importing the scene or starting the light-volume download.
 const lite=useCompactRenderer();
+root.toggleAttribute('data-mobile',lite);
+// Keep the screen offset outside the perspective matrix. Mobile WebKit
+// otherwise paints the inscription above the enamel on angled signs.
+function placeCopy(panel:HTMLElement,property:string,transform:string){
+  if(lite && !archiveMode){
+    const matrix=new DOMMatrix(transform);
+    const {m41:x,m42:y}=matrix;
+    panel.style.setProperty('--face-x',x+'px');
+    panel.style.setProperty('--face-y',y+'px');
+    transform=new DOMMatrix().translate(-x,-y).multiply(matrix).toString();
+  }
+  panel.style.setProperty(property,transform);
+}
 const startup=lite?startupGuard():undefined;
 const stillsOnly = startup?.interrupted || query.get('graphics') === 'off';
 const stills = document.querySelectorAll<HTMLSourceElement>('.still source');
@@ -195,7 +208,7 @@ async function start() {
           delete workSign.dataset.projected;
           return;
         }
-        workSign.style.setProperty('--sign-transform', frame.transform);
+        placeCopy(workSign,'--sign-transform',frame.transform);
         workSign.style.setProperty('--sign-opacity', String(frame.opacity));
         lettering?.light(copies.length,frame.sight,frame.lamp);
         workSign.dataset.projected = frame.opacity===1?'active':'moving';
@@ -208,7 +221,7 @@ async function start() {
         for (const { index, transform, opacity, interactive, sight, layout } of frames) {
           const content = copies[index];
           content.dataset.placard = interactive ? 'active' : 'moving';
-          content.style.setProperty('--placard-transform', transform);
+          placeCopy(content,'--placard-transform',transform);
           lettering?.light(index,sight);
           if(layout)controls[index](transform,layout);
           content.style.setProperty('--placard-opacity', String(opacity));

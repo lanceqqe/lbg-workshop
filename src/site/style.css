@@ -19,6 +19,18 @@
   scroll-padding-top: var(--header);
 }
 @supports (height: 100svh) { :root { --height: 100svh; } }
+/* The camera follows the visible viewport. Keep scroll stops independent
+   of Safari's moving toolbar and reserve the safe area only for controls. */
+html[data-mobile][data-layout=live] .viewfinder {
+  height:100vh;
+  height:100dvh;
+}
+html[data-mobile][data-profile=full]:not([data-scene=archive]) :is(.scene-copy,.work-sign) {
+  left:var(--face-x,0);
+  top:var(--face-y,0);
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+}
 *, *::before, *::after { box-sizing: border-box; }
 body, figure, p, h1, h2 { margin: 0; }
 body { min-width: 0; }
@@ -815,8 +827,10 @@ html[data-profile=full]:not([data-scene=archive]) .scene .scene-copy[data-relief
     transform:var(--insert-pose) translateX(-50%);
     padding:5px 8px; margin:0;
     font:500 13px/1.2 system-ui,sans-serif; text-wrap:balance;
-    background:linear-gradient(#161918d9,#111413f5);
-    border-bottom:1px solid #d8a56399; border-radius:0 0 4px 4px;
+    &:where(:not([data-mobile] *)) {
+      background:linear-gradient(#161918d9,#111413f5);
+      border-bottom:1px solid #d8a56399; border-radius:0 0 4px 4px;
+    }
   }
 }
 html[data-profile=full]:not([data-scene=archive]) #about .scene-copy[data-relief][data-rail] {
@@ -827,7 +841,7 @@ html[data-profile=full]:not([data-scene=archive]) #about .scene-copy[data-relief
     &[data-placard=active] > * {pointer-events:auto}
   }
   &[data-inset] .intro {font:500 13px/1.17 system-ui,sans-serif}
-  &[data-inset] .actions {
+  &[data-inset]:where(:not([data-mobile] *)) .actions {
     padding:3px 6px 4px; background:#14130ff7;
     box-shadow:inset 0 0 0 1px #a88151a6,0 3px 8px #08070599;
     border-radius:4px;

@@ -22,17 +22,35 @@ for(const [name,engine,width,height,deviceScaleFactor,userAgent] of cases){
       if(/\/(workshop-rt|paving-worker|indices-worker)-/.test(request.url()))errors.push(request.url());
     });
     await page.goto(base);
+    assert.match(await page.locator('meta[name=viewport]').getAttribute('content'),/viewport-fit=cover/);
     await page.locator('.wear-glasses').tap();
     await page.locator('html[data-intro=complete] #about [data-placard=active]').waitFor();
     const canvas=await page.waitForSelector('#screen canvas.direct-light');
     const checkCanvas=async()=>{
       const state=await canvas.evaluate(c=>{
         const gl=c.getContext('webgl2');
-        return [c.isConnected,c.width*c.height,gl.isContextLost(),gl.getError()];
+        const bounds=c.getBoundingClientRect();
+        return [c.isConnected,c.width*c.height,gl.isContextLost(),gl.getError(),bounds.top,bounds.bottom-innerHeight];
       });
       assert(state[0] && state[1]>0 && state[1]<=900000 && !state[2] && state[3]===0,JSON.stringify(state));
+      assert(Math.abs(state[4])<=1 && Math.abs(state[5])<=1,'Scene must fill the visible height');
     };
     await checkCanvas();
+    if(width<540){
+      const face=page.locator('#about .scene-copy');
+      const checkFace=async()=>assert(await face.evaluate(panel=>{
+        const rect=panel.getBoundingClientRect();
+        const text=getComputedStyle(panel.querySelector('.intro'));
+        const button=panel.querySelector('.action').getBoundingClientRect();
+        return rect.height/rect.width>.71 && text.backgroundImage==='none' &&
+          text.backgroundColor==='rgba(0, 0, 0, 0)' && button.bottom<=rect.bottom+1;
+      }),'The first sign should fit its copy and preserve its proportions');
+      await checkFace();
+      await page.setViewportSize({width,height:height-140});
+      await page.waitForFunction(()=>document.querySelector('#screen').clientHeight===innerHeight);
+      await checkCanvas();
+      await checkFace();
+    }
     await page.locator('#about .action').tap();
     await page.locator('.work-sign[data-projected=active]').waitFor();
     assert.equal(await page.locator('.work-sign .case-text').evaluate(el=>getComputedStyle(el).userSelect),'text');
